@@ -1,0 +1,602 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0a0a0a">
+    <meta name="description" content="Turn any image into a looping, 1-bit rain and particle animation.">
+    <title>rainy-effect — 1-bit image lab</title>
+    <style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+
+:root {
+  color-scheme: dark;
+  --bg: #0a0a0a;
+  --panel: #111;
+  --line: #292929;
+  --muted: #777;
+  --white: #f5f5f2;
+  --mono: "DM Mono", "SFMono-Regular", Consolas, monospace;
+  --sans: "Space Grotesk", Arial, sans-serif;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--white); font-family: var(--sans); }
+button, input, select { font: inherit; }
+.topbar { height: 58px; display: flex; align-items: center; justify-content: space-between; padding: 0 5.2vw; border-bottom: 1px solid var(--line); font: 11px var(--mono); letter-spacing: .06em; }
+.wordmark { display: flex; align-items: center; gap: 10px; color: var(--white); font-weight: 500; text-decoration: none; }
+.mark { display: grid; width: 25px; height: 25px; place-items: center; background: var(--white); color: var(--bg); font-size: 11px; }
+.topbar-note, .micro-label, .hint, .eyebrow, footer, .preview-caption, .frame-counter, .file-name { font-family: var(--mono); }
+.topbar-note { color: #858585; font-size: 10px; }
+.status-dot, .live-pill span { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #d7ff70; margin: 0 7px; box-shadow: 0 0 9px #d7ff7070; }
+main { max-width: 1400px; margin: 0 auto; padding: 0 5.2vw; }
+.intro { padding: 48px 0 30px; }
+.eyebrow { font-size: 10px; letter-spacing: .14em; color: #8d8d8d; margin: 0 0 12px; }
+h1 { margin: 0; font-size: clamp(42px, 6vw, 72px); letter-spacing: -.075em; line-height: .98; font-weight: 600; }
+.period { color: #d7ff70; }
+.intro-copy { color: #888; margin: 15px 0 0; font-size: 14px; }
+.workspace { display: grid; grid-template-columns: minmax(265px, 335px) minmax(0, 1fr); gap: 22px; align-items: start; }
+.controls, .preview-column { border: 1px solid var(--line); background: var(--panel); }
+.controls { padding: 20px; }
+.section-heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+.section-heading h2, .export-copy h2 { margin: 0; font-size: 11px; letter-spacing: .1em; font-weight: 500; }
+.micro-label { font-size: 9px; color: #666; letter-spacing: .05em; }
+.dropzone { min-height: 135px; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; border: 1px dashed #3a3a3a; background: #0b0b0b; cursor: pointer; transition: border-color .2s, background .2s; }
+.dropzone:hover, .dropzone.drag-over, .dropzone:focus-within { border-color: #b7d96a; background: #10130b; outline: none; }
+.dropzone input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.upload-icon { font: 24px var(--mono); line-height: 1; margin-bottom: 9px; color: #d7ff70; }
+.drop-title { font-size: 12px; }
+.drop-subtitle { margin-top: 4px; color: #777; font-size: 10px; }
+.file-name { max-width: 90%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 13px; font-size: 8px; color: #666; letter-spacing: .08em; }
+.controls-heading { margin-top: 24px; }
+.control { margin: 14px 0 17px; }
+.control-label { display: flex; justify-content: space-between; align-items: center; margin-bottom: 9px; font-size: 11px; }
+.control-label output { font: 10px var(--mono); color: #c4c4c4; }
+input[type="range"] { width: 100%; height: 2px; margin: 3px 0; appearance: none; background: #3a3a3a; cursor: pointer; accent-color: var(--white); }
+input[type="range"]::-webkit-slider-thumb { width: 10px; height: 10px; appearance: none; border-radius: 0; background: var(--white); }
+input[type="range"]::-moz-range-thumb { width: 10px; height: 10px; border: 0; border-radius: 0; background: var(--white); }
+select { width: 100%; appearance: none; background: #0b0b0b; color: var(--white); border: 1px solid #333; border-radius: 0; padding: 9px 10px; font-size: 11px; }
+.toggle-row { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid #242424; border-bottom: 1px solid #242424; padding: 12px 0; font-size: 11px; cursor: pointer; }
+.hint { color: #686868; font-size: 8px; letter-spacing: .06em; margin-left: 6px; }
+.toggle-row input { position: absolute; opacity: 0; }
+.switch { width: 27px; height: 15px; border: 1px solid #555; background: #171717; position: relative; transition: .2s; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 7px; height: 7px; background: #777; transition: .2s; }
+.toggle-row input:checked + .switch { background: #d7ff70; border-color: #d7ff70; }
+.toggle-row input:checked + .switch::after { left: 15px; background: #111; }
+.toggle-row input:focus-visible + .switch { outline: 1px solid white; outline-offset: 3px; }
+.preset-row { display: flex; align-items: center; gap: 5px; margin-top: 20px; flex-wrap: wrap; }
+.preset-row .hint { margin: 0 auto 0 0; }
+.preset { color: #818181; background: transparent; border: 1px solid #333; padding: 6px 7px; font: 8px var(--mono); cursor: pointer; }
+.preset:hover, .preset.active { color: var(--white); border-color: #777; }
+.preview-column { padding: 16px; }
+.preview-toolbar, .preview-toolbar > div { display: flex; align-items: center; justify-content: space-between; }
+.live-pill { font: 9px var(--mono); letter-spacing: .06em; }
+.live-pill span { margin: 0 5px 0 0; }
+.preview-size, .frame-counter { color: #707070; font-size: 9px; margin-left: 11px; }
+.frame-counter { margin: 0; }
+.canvas-wrap { min-height: 380px; height: min(57vw, 580px); margin-top: 15px; border: 1px solid #242424; background-color: #080808; background-image: linear-gradient(45deg, #121212 25%, transparent 25%), linear-gradient(-45deg, #121212 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #121212 75%), linear-gradient(-45deg, transparent 75%, #121212 75%); background-size: 16px 16px; background-position: 0 0, 0 8px, 8px -8px, -8px 0; position: relative; display: grid; place-items: center; overflow: hidden; }
+canvas { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; image-rendering: pixelated; object-fit: contain; }
+.canvas-corner { width: 9px; height: 9px; position: absolute; border-color: #777; border-style: solid; }
+.corner-tl { top: 7px; left: 7px; border-width: 1px 0 0 1px; }
+.corner-tr { top: 7px; right: 7px; border-width: 1px 1px 0 0; }
+.corner-bl { bottom: 7px; left: 7px; border-width: 0 0 1px 1px; }
+.corner-br { bottom: 7px; right: 7px; border-width: 0 1px 1px 0; }
+.preview-caption { display: flex; justify-content: space-between; padding: 11px 1px 16px; color: #777; font-size: 8px; letter-spacing: .04em; }
+.export-panel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 15px; padding: 16px; border: 1px solid #292929; background: #0c0c0c; }
+.export-copy h2 { font-size: 14px; letter-spacing: -.02em; }
+.export-copy p { margin: 5px 0 0; color: #777; font-size: 10px; }
+.export-actions { display: flex; gap: 7px; }
+.button { padding: 10px 12px; font: 9px var(--mono); letter-spacing: .02em; cursor: pointer; border: 1px solid #4a4a4a; color: var(--white); background: transparent; }
+.button span { font-size: 13px; vertical-align: -1px; margin-right: 5px; }
+.button-primary { background: var(--white); border-color: var(--white); color: #0a0a0a; }
+.button:hover:not(:disabled) { transform: translateY(-1px); }
+.button:disabled { opacity: .5; cursor: wait; }
+.progress-track { flex-basis: 100%; height: 3px; position: relative; background: #303030; margin-top: 3px; }
+.progress-track[hidden] { display: none; }
+.progress-track div { height: 100%; width: 0; background: #d7ff70; transition: width .1s; }
+.progress-track span { display: block; font: 8px var(--mono); color: #858585; margin-top: 6px; }
+footer { display: flex; justify-content: space-between; gap: 12px; padding: 20px 0 28px; color: #666; font-size: 8px; letter-spacing: .05em; }
+footer a { color: #aaa; text-decoration: none; }
+.toast { position: fixed; right: 22px; bottom: 22px; padding: 12px 16px; border: 1px solid #444; background: #171717; color: var(--white); font: 10px var(--mono); opacity: 0; transform: translateY(8px); pointer-events: none; transition: .2s; z-index: 2; }
+.toast.visible { opacity: 1; transform: translateY(0); }
+
+@media (min-width: 1500px) { main { padding-left: 0; padding-right: 0; } }
+@media (max-width: 850px) {
+  main { padding: 0 4vw; }
+  .workspace { grid-template-columns: 1fr; }
+  .controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; }
+  .section-heading:first-child, .dropzone, .controls-heading, .toggle-row, .preset-row { grid-column: 1 / -1; }
+  .controls-heading { margin-top: 18px; }
+  .canvas-wrap { height: min(75vw, 620px); min-height: 280px; }
+}
+@media (max-width: 520px) {
+  .topbar { padding: 0 4vw; }
+  .topbar-note { font-size: 8px; }
+  .intro { padding: 37px 0 25px; }
+  .intro-copy { max-width: 310px; line-height: 1.5; }
+  .controls { padding: 15px; grid-template-columns: 1fr; }
+  .section-heading, .dropzone, .controls-heading, .toggle-row, .preset-row { grid-column: auto; }
+  .canvas-wrap { min-height: 240px; height: 70vw; }
+  .preview-column { padding: 11px; }
+  .export-panel { padding: 12px; align-items: flex-start; }
+  .export-actions { width: 100%; }
+  .button { flex: 1; padding: 10px 7px; }
+  footer { flex-wrap: wrap; line-height: 1.5; }
+  footer span:nth-child(2) { order: 3; flex-basis: 100%; }
+}
+    </style>
+    <script defer src="https://cdn.jsdelivr.net/npm/gif.js@0.2.0/dist/gif.js"></script>
+
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="wordmark" href="./" aria-label="rainy-effect home"><span class="mark">R/</span> RAINY-EFFECT</a>
+      <span class="topbar-note">A 1-BIT IMAGE LAB <span class="status-dot"></span> RUNNING LOCALLY</span>
+    </header>
+
+    <main>
+      <section class="intro">
+        <p class="eyebrow">IMAGE TO MOTION / 001</p>
+        <h1>Make it rain<span class="period">.</span></h1>
+        <p class="intro-copy">A little noise. A little weather. Turn any image into a looping monochrome study.</p>
+      </section>
+
+      <section class="workspace" aria-label="Image animation workspace">
+        <aside class="controls">
+          <div class="section-heading">
+            <h2>01 / SOURCE</h2>
+            <span class="micro-label">PNG · JPG · WEBP</span>
+          </div>
+          <label class="dropzone" id="dropzone" for="image-upload" tabindex="0">
+            <input id="image-upload" type="file" accept="image/png,image/jpeg,image/webp">
+            <span class="upload-icon" aria-hidden="true">↑</span>
+            <span class="drop-title">Drop an image here</span>
+            <span class="drop-subtitle">or <u>browse files</u></span>
+            <span class="file-name" id="file-name">BUILT-IN SAMPLE ACTIVE</span>
+          </label>
+
+          <div class="section-heading controls-heading">
+            <h2>02 / PIXEL ENGINE</h2>
+            <span class="micro-label">LIVE</span>
+          </div>
+          <div class="control">
+            <div class="control-label"><label for="pixel-width">Pixel width</label><output id="pixel-width-value">240 px</output></div>
+            <input id="pixel-width" type="range" min="120" max="400" value="240">
+          </div>
+          <div class="control">
+            <div class="control-label"><label for="dither-mode">Dither mode</label></div>
+            <select id="dither-mode">
+              <option value="atkinson">Atkinson</option>
+              <option value="floyd">Floyd–Steinberg</option>
+              <option value="bayer">Bayer 4×4</option>
+              <option value="threshold">Hard threshold</option>
+            </select>
+          </div>
+          <div class="control">
+            <div class="control-label"><label for="brightness">Brightness</label><output id="brightness-value">0</output></div>
+            <input id="brightness" type="range" min="-100" max="100" value="0">
+          </div>
+          <div class="control">
+            <div class="control-label"><label for="contrast">Contrast</label><output id="contrast-value">0</output></div>
+            <input id="contrast" type="range" min="-100" max="100" value="0">
+          </div>
+          <div class="control">
+            <div class="control-label"><label for="threshold">Threshold</label><output id="threshold-value">0</output></div>
+            <input id="threshold" type="range" min="-100" max="100" value="0">
+          </div>
+          <label class="toggle-row" for="invert">
+            <span>Invert image <span class="hint">FLIP BLACK / WHITE</span></span>
+            <input id="invert" type="checkbox" role="switch">
+            <span class="switch" aria-hidden="true"></span>
+          </label>
+
+          <div class="section-heading controls-heading">
+            <h2>03 / WEATHER</h2>
+            <span class="micro-label">12 FRAME LOOP</span>
+          </div>
+          <div class="control">
+            <div class="control-label"><label for="rain-density">Rain density</label><output id="rain-density-value">36</output></div>
+            <input id="rain-density" type="range" min="0" max="120" value="36">
+          </div>
+          <div class="control">
+            <div class="control-label"><label for="rain-angle">Rain angle</label><output id="rain-angle-value">18°</output></div>
+            <input id="rain-angle" type="range" min="-45" max="45" value="18">
+          </div>
+          <div class="control">
+            <div class="control-label"><label for="dissolve">Particle dissolve</label><output id="dissolve-value">45%</output></div>
+            <input id="dissolve" type="range" min="0" max="100" value="45">
+          </div>
+          <div class="control">
+            <div class="control-label"><label for="fps">Animation speed</label><output id="fps-value">20 FPS</output></div>
+            <input id="fps" type="range" min="10" max="30" value="20">
+          </div>
+          <div class="preset-row">
+            <span class="hint">QUICK PRESETS</span>
+            <button type="button" class="preset active" data-preset="drizzle">DRIZZLE</button>
+            <button type="button" class="preset" data-preset="storm">STORM</button>
+            <button type="button" class="preset" data-preset="embers">EMBERS</button>
+          </div>
+        </aside>
+
+        <section class="preview-column" aria-label="Animation preview">
+          <div class="preview-toolbar">
+            <div><span class="live-pill"><span></span> LIVE PREVIEW</span><span class="preview-size" id="preview-size">240 × 180</span></div>
+            <span class="frame-counter" id="frame-counter">FRAME 01 / 12</span>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="preview" aria-label="Animated monochrome image preview"></canvas>
+            <div class="canvas-corner corner-tl"></div><div class="canvas-corner corner-tr"></div>
+            <div class="canvas-corner corner-bl"></div><div class="canvas-corner corner-br"></div>
+          </div>
+          <div class="preview-caption"><span>PURE BLACK / PURE WHITE</span><span>LOOP: 12 FRAMES</span></div>
+          <div class="export-panel">
+            <div class="export-copy"><h2>Take it with you.</h2><p>Export the loop or grab a frame.</p></div>
+            <div class="export-actions">
+              <button id="export-gif" type="button" class="button button-primary"><span>↓</span> EXPORT GIF</button>
+              <button id="export-png" type="button" class="button button-secondary"><span>↗</span> SAVE PNG</button>
+            </div>
+            <div class="progress-track" id="progress-track" hidden><div id="progress-bar"></div><span id="progress-label">ENCODING 0%</span></div>
+          </div>
+        </section>
+      </section>
+      <footer><span>MADE OF PIXELS & WEATHER</span><span>NO UPLOADS. EVERYTHING STAYS IN YOUR BROWSER.</span><a href="https://github.com/stupidstuff1/rainy-effect">SOURCE ↗</a></footer>
+    </main>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+      <script>
+(() => {
+  "use strict";
+
+  const FRAME_COUNT = 12;
+  const $ = (id) => document.getElementById(id);
+  const canvas = $("preview");
+  const ctx = canvas.getContext("2d", { alpha: false });
+  const sourceCanvas = document.createElement("canvas");
+  const sourceCtx = sourceCanvas.getContext("2d", { willReadFrequently: true });
+  const processedCanvas = document.createElement("canvas");
+  const processedCtx = processedCanvas.getContext("2d");
+  let sourceImage = null;
+  let processed = null;
+  let frame = 0;
+  let lastFrameTime = 0;
+  let toastTimer;
+  let exporting = false;
+
+  const controls = {
+    pixelWidth: $("pixel-width"), mode: $("dither-mode"), brightness: $("brightness"),
+    contrast: $("contrast"), threshold: $("threshold"), invert: $("invert"),
+    rainDensity: $("rain-density"), rainAngle: $("rain-angle"),
+    dissolve: $("dissolve"), fps: $("fps")
+  };
+  const readSettings = () => ({
+    width: Number(controls.pixelWidth.value),
+    mode: controls.mode.value,
+    brightness: Number(controls.brightness.value),
+    contrast: Number(controls.contrast.value),
+    threshold: Number(controls.threshold.value),
+    invert: controls.invert.checked,
+    rainDensity: Number(controls.rainDensity.value),
+    rainAngle: Number(controls.rainAngle.value),
+    dissolve: Number(controls.dissolve.value),
+    fps: Number(controls.fps.value)
+  });
+
+  function seeded(seed) {
+    let value = seed >>> 0;
+    return () => {
+      value = (value * 1664525 + 1013904223) >>> 0;
+      return value / 4294967296;
+    };
+  }
+
+  function makeSample() {
+    const sample = document.createElement("canvas");
+    sample.width = 480;
+    sample.height = 360;
+    const c = sample.getContext("2d");
+    c.fillStyle = "#000";
+    c.fillRect(0, 0, 480, 360);
+    c.fillStyle = "#fff";
+    c.beginPath();
+    c.moveTo(174, 315); c.lineTo(181, 271); c.lineTo(158, 247);
+    c.lineTo(163, 205); c.lineTo(151, 167); c.lineTo(159, 126);
+    c.lineTo(177, 108); c.lineTo(178, 79); c.lineTo(194, 59);
+    c.lineTo(227, 54); c.lineTo(252, 67); c.lineTo(258, 99);
+    c.lineTo(276, 119); c.lineTo(283, 160); c.lineTo(270, 199);
+    c.lineTo(291, 246); c.lineTo(274, 266); c.lineTo(282, 315);
+    c.closePath(); c.fill();
+    c.fillStyle = "#000";
+    c.beginPath(); c.ellipse(216, 84, 31, 29, -.14, Math.PI, 0); c.fill();
+    c.fillRect(188, 91, 56, 20);
+    c.fillRect(196, 128, 9, 6); c.fillRect(233, 128, 9, 6);
+    c.fillRect(207, 159, 20, 3); c.fillRect(191, 181, 53, 5);
+    c.fillRect(172, 245, 106, 20);
+    c.fillRect(185, 265, 26, 50); c.fillRect(231, 265, 26, 50);
+    c.fillStyle = "#fff";
+    for (let i = 0; i < 10; i++) {
+      c.fillRect(200 + i * 6, 189, 2, i % 2 ? 10 : 6);
+    }
+    return sample;
+  }
+
+  function adjustAndDither(imageData, settings) {
+    const { data, width, height } = imageData;
+    const values = new Float32Array(width * height);
+    const contrastFactor = (259 * (settings.contrast + 255)) / (255 * (259 - settings.contrast));
+    for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+      let luminance = .299 * data[i] + .587 * data[i + 1] + .114 * data[i + 2];
+      luminance = Math.max(0, Math.min(255, contrastFactor * (luminance - 128) + 128 + settings.brightness * 1.5));
+      values[p] = settings.invert ? 255 - luminance : luminance;
+    }
+
+    const cutoff = 128 + settings.threshold * 1.27;
+    if (settings.mode === "bayer") {
+      const matrix = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+      for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+        const index = y * width + x;
+        const level = cutoff + (matrix[y & 3][x & 3] - 7.5) * 16;
+        const color = values[index] >= level ? 255 : 0;
+        const pixel = index * 4;
+        data[pixel] = data[pixel + 1] = data[pixel + 2] = color; data[pixel + 3] = 255;
+      }
+      return imageData;
+    }
+
+    const diffuse = (x, y, error, amount) => {
+      if (x >= 0 && x < width && y >= 0 && y < height) values[y * width + x] += error * amount;
+    };
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      const index = y * width + x;
+      const old = values[index];
+      const color = old >= cutoff ? 255 : 0;
+      const error = old - color;
+      values[index] = color;
+      if (settings.mode === "atkinson") {
+        diffuse(x + 1, y, error, 1 / 8); diffuse(x + 2, y, error, 1 / 8);
+        diffuse(x - 1, y + 1, error, 1 / 8); diffuse(x, y + 1, error, 1 / 8);
+        diffuse(x + 1, y + 1, error, 1 / 8); diffuse(x, y + 2, error, 1 / 8);
+      } else if (settings.mode === "floyd") {
+        diffuse(x + 1, y, error, 7 / 16); diffuse(x - 1, y + 1, error, 3 / 16);
+        diffuse(x, y + 1, error, 5 / 16); diffuse(x + 1, y + 1, error, 1 / 16);
+      }
+    }
+    for (let p = 0; p < values.length; p++) {
+      const color = values[p] >= 128 ? 255 : 0;
+      const pixel = p * 4;
+      data[pixel] = data[pixel + 1] = data[pixel + 2] = color; data[pixel + 3] = 255;
+    }
+    return imageData;
+  }
+
+  function rebuildImage() {
+    if (!sourceImage) return;
+    const settings = readSettings();
+    const width = settings.width;
+    const height = Math.max(1, Math.round(width * sourceImage.height / sourceImage.width));
+    sourceCanvas.width = width; sourceCanvas.height = height;
+    sourceCtx.clearRect(0, 0, width, height);
+    sourceCtx.drawImage(sourceImage, 0, 0, width, height);
+    processed = adjustAndDither(sourceCtx.getImageData(0, 0, width, height), settings);
+    processedCanvas.width = width; processedCanvas.height = height;
+    processedCtx.putImageData(processed, 0, 0);
+    $("preview-size").textContent = `${width} × ${height}`;
+    canvas.width = width; canvas.height = height;
+    renderFrame(frame);
+  }
+
+  function renderFrame(frameIndex) {
+    if (!processed) return;
+    const { width, height, data } = processed;
+    const settings = readSettings();
+    const time = frameIndex / FRAME_COUNT;
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, width, height);
+
+    const bob = Math.round(Math.sin(time * Math.PI * 2) * .65);
+    ctx.drawImage(processedCanvas, 0, bob);
+
+    if (settings.dissolve > 0) {
+      const random = seeded(7349);
+      const wind = settings.rainAngle * Math.PI / 180;
+      const maxParticles = Math.min(420, Math.round(settings.dissolve * 4.2));
+      let count = 0;
+      for (let y = Math.floor(height * .28); y < height && count < maxParticles; y += 2) {
+        for (let x = 0; x < width && count < maxParticles; x += 2) {
+          const pixel = (y * width + x) * 4;
+          if (data[pixel] !== 255 || random() > .2) continue;
+          const phase = random() * Math.PI * 2;
+          const amount = settings.dissolve / 100;
+          const visibility = Math.sin(time * Math.PI * 2 + phase) * .5 + .5;
+          if (visibility < .36 + (1 - amount) * .48) continue;
+          const travel = 1 + amount * 7;
+          const drift = Math.sin(time * Math.PI * 2 + phase);
+          const px = x + Math.cos(wind) * drift * travel;
+          const py = y - Math.abs(Math.sin(time * Math.PI * 2 + phase)) * travel - bob;
+          ctx.fillStyle = "#fff";
+          ctx.fillRect(Math.round(px), Math.round(py), 1, 1);
+          count++;
+        }
+      }
+    }
+
+    if (settings.rainDensity > 0) {
+      const random = seeded(19073);
+      const angle = settings.rainAngle * Math.PI / 180;
+      const step = Math.max(5, Math.floor(width / settings.rainDensity));
+      const fall = time * height;
+      ctx.strokeStyle = "#fff"; ctx.lineWidth = 1;
+      for (let x = -height; x < width + height; x += step) {
+        const seedX = x + random() * step;
+        const seedY = random() * height;
+        const length = 3 + Math.floor(random() * 7);
+        const y = ((seedY + fall) % height + height) % height;
+        const dx = Math.sin(angle) * length;
+        ctx.beginPath(); ctx.moveTo(Math.round(seedX + dx), Math.round(y));
+        ctx.lineTo(Math.round(seedX), Math.round(y + length)); ctx.stroke();
+      }
+    }
+    $("frame-counter").textContent = `FRAME ${String(frameIndex + 1).padStart(2, "0")} / ${FRAME_COUNT}`;
+  }
+
+  function animate(timestamp) {
+    if (timestamp - lastFrameTime >= 1000 / readSettings().fps) {
+      frame = (frame + 1) % FRAME_COUNT;
+      renderFrame(frame);
+      lastFrameTime = timestamp;
+    }
+    requestAnimationFrame(animate);
+  }
+
+  function showToast(message) {
+    const toast = $("toast");
+    toast.textContent = message;
+    toast.classList.add("visible");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove("visible"), 3200);
+  }
+
+  function loadImage(image, name) {
+    sourceImage = image;
+    $("file-name").textContent = name.toUpperCase();
+    frame = 0;
+    rebuildImage();
+    showToast("Image ready — adjustments are live.");
+  }
+
+  function handleFile(file) {
+    if (!file) return;
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+      showToast("Choose a PNG, JPG, or WEBP image.");
+      return;
+    }
+    const image = new Image();
+    image.onload = () => loadImage(image, file.name);
+    image.onerror = () => showToast("That image could not be opened.");
+    image.src = URL.createObjectURL(file);
+    image.addEventListener("load", () => URL.revokeObjectURL(image.src), { once: true });
+  }
+
+  async function exportGif() {
+    if (exporting) return;
+    if (typeof window.GIF !== "function") {
+      showToast("GIF encoder did not load. Check your connection and try again.");
+      return;
+    }
+    exporting = true;
+    const button = $("export-gif");
+    const progress = $("progress-track");
+    button.disabled = true;
+    progress.hidden = false;
+    $("progress-bar").style.width = "0%";
+    $("progress-label").textContent = "PREPARING ENCODER";
+    let workerUrl;
+    try {
+      const workerResponse = await fetch("https://cdn.jsdelivr.net/npm/gif.js@0.2.0/dist/gif.worker.js");
+      if (!workerResponse.ok) throw new Error("Could not load the GIF worker.");
+      workerUrl = URL.createObjectURL(await workerResponse.blob());
+      const encoder = new GIF({
+        workers: 2, quality: 10, width: canvas.width * 2, height: canvas.height * 2,
+        workerScript: workerUrl, repeat: 0, background: "#000000"
+      });
+      const settings = readSettings();
+      for (let i = 0; i < FRAME_COUNT; i++) {
+        renderFrame(i);
+        const frameCanvas = document.createElement("canvas");
+        frameCanvas.width = canvas.width * 2; frameCanvas.height = canvas.height * 2;
+        const frameCtx = frameCanvas.getContext("2d");
+        frameCtx.imageSmoothingEnabled = false;
+        frameCtx.drawImage(canvas, 0, 0, frameCanvas.width, frameCanvas.height);
+        encoder.addFrame(frameCtx, { copy: true, delay: Math.round(1000 / settings.fps) });
+      }
+      encoder.on("progress", (amount) => {
+        const percent = Math.round(amount * 100);
+        $("progress-bar").style.width = `${percent}%`;
+        $("progress-label").textContent = `ENCODING ${percent}%`;
+      });
+      const blob = await new Promise((resolve, reject) => {
+        encoder.on("finished", resolve);
+        encoder.on("abort", () => reject(new Error("GIF encoding was aborted.")));
+        encoder.render();
+      });
+      download(blob, "rainy-effect.gif");
+      showToast("Your looping GIF is ready.");
+    } catch (error) {
+      console.error("GIF export failed:", error);
+      showToast(error.message || "GIF export failed. Please try again.");
+    } finally {
+      if (workerUrl) URL.revokeObjectURL(workerUrl);
+      button.disabled = false;
+      progress.hidden = true;
+      exporting = false;
+      renderFrame(frame);
+    }
+  }
+
+  function download(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url; link.download = filename;
+    document.body.appendChild(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  $("image-upload").addEventListener("change", (event) => handleFile(event.target.files[0]));
+  const dropzone = $("dropzone");
+  dropzone.addEventListener("dragover", (event) => { event.preventDefault(); dropzone.classList.add("drag-over"); });
+  dropzone.addEventListener("dragleave", () => dropzone.classList.remove("drag-over"));
+  dropzone.addEventListener("drop", (event) => {
+    event.preventDefault(); dropzone.classList.remove("drag-over");
+    handleFile(event.dataTransfer.files[0]);
+  });
+  dropzone.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") { event.preventDefault(); $("image-upload").click(); }
+  });
+  for (const [control, output, format] of [
+    [controls.pixelWidth, "pixel-width-value", (v) => `${v} px`],
+    [controls.brightness, "brightness-value", (v) => v],
+    [controls.contrast, "contrast-value", (v) => v],
+    [controls.threshold, "threshold-value", (v) => v],
+    [controls.rainDensity, "rain-density-value", (v) => v],
+    [controls.rainAngle, "rain-angle-value", (v) => `${v}°`],
+    [controls.dissolve, "dissolve-value", (v) => `${v}%`],
+    [controls.fps, "fps-value", (v) => `${v} FPS`]
+  ]) {
+    control.addEventListener("input", () => {
+      $(output).textContent = format(control.value);
+      if ([controls.pixelWidth, controls.brightness, controls.contrast, controls.threshold].includes(control)) rebuildImage();
+      else renderFrame(frame);
+    });
+  }
+  controls.mode.addEventListener("change", rebuildImage);
+  controls.invert.addEventListener("change", rebuildImage);
+
+  const presets = {
+    drizzle: { rainDensity: 36, rainAngle: 18, dissolve: 45, fps: 20 },
+    storm: { rainDensity: 100, rainAngle: 34, dissolve: 72, fps: 28 },
+    embers: { rainDensity: 18, rainAngle: -12, dissolve: 92, fps: 14 }
+  };
+  document.querySelectorAll(".preset").forEach((button) => {
+    button.addEventListener("click", () => {
+      document.querySelector(".preset.active")?.classList.remove("active");
+      button.classList.add("active");
+      for (const [key, value] of Object.entries(presets[button.dataset.preset])) {
+        controls[key].value = value;
+        controls[key].dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    });
+  });
+  $("export-png").addEventListener("click", () => {
+    renderFrame(frame);
+    canvas.toBlob((blob) => {
+      if (blob) { download(blob, "rainy-effect.png"); showToast("PNG frame saved."); }
+      else showToast("Could not create the PNG.");
+    }, "image/png");
+  });
+  $("export-gif").addEventListener("click", exportGif);
+
+  const sample = makeSample();
+  loadImage(sample, "Built-in sample active");
+  requestAnimationFrame(animate);
+})();
+    </script>
+  </body>
+</html>
